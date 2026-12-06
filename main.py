@@ -11,11 +11,18 @@ import argparse
 import sys
 import time
 
+import numpy as np
+
 import audio_io
 import chords
 import notes
 import pitch
 import spectrum
+
+
+# An onset counts as the key press if the sound after it is at least this
+# fraction of the loudest sound after any onset.
+ONSET_SUBSTANTIAL = 0.5
 
 
 def has_onset(audio, sample_rate):
@@ -28,8 +35,12 @@ def has_onset(audio, sample_rate):
 def note_onset(audio, sample_rate):
     """Sample of the key press to analyse, or None if no onset was found.
 
-    Several onsets can be found (a click or a knock before the key press).
-    The note is the one followed by the loudest sound within the next 0.3 s.
+    Several onsets can be found: a click, the end of an earlier sound, or
+    swells and flutter after the key press (a sustained note that the
+    microphone's noise processing makes pump up and down). A key press is
+    recognised by its jump from quiet to loud, so among the onsets that are
+    followed by a substantial sound (at least half of the loudest one) the
+    one with the biggest rise in loudness is taken.
     """
     onsets = spectrum.find_onsets(audio, sample_rate)
     if len(onsets) == 0:
@@ -37,19 +48,38 @@ def note_onset(audio, sample_rate):
     rms, hop = spectrum.frame_rms(audio, sample_rate)
     smooth = spectrum.smooth_loudness(rms)
     reach = int(0.3 * sample_rate / hop)
+    typical = float(np.median(smooth))
 
-    best_onset = onsets[0]
-    best_level = -1.0
+    levels = []
+    rises = []
     for onset in onsets:
         first = onset // hop
         level = 0.0
         for i in range(first, min(len(smooth), first + reach)):
             if smooth[i] > level:
                 level = smooth[i]
-        if level > best_level * 1.2:
-            best_level = level
-            best_onset = onset
-    return best_onset
+        levels.append(level)
+
+        # loudness just before the onset (the quietest moment of the 0.15 s
+        # that end 0.03 s before it); an onset at the very start has none
+        before_end = first - int(0.03 * sample_rate / hop)
+        before_start = first - int(0.15 * sample_rate / hop)
+        if before_start < 0 or before_end <= before_start:
+            before = typical
+        else:
+            before = float(np.min(smooth[before_start:before_end]))
+        if before < 0.3 * spectrum.SILENCE_RMS:
+            before = 0.3 * spectrum.SILENCE_RMS
+        rises.append(level / before)
+    loudest = max(levels)
+
+    best = -1
+    for i in range(len(onsets)):
+        if levels[i] < ONSET_SUBSTANTIAL * loudest:
+            continue
+        if best < 0 or rises[i] > rises[best]:
+            best = i
+    return onsets[best]
 
 
 def note_start(audio, sample_rate):
@@ -81,19 +111,39 @@ def background_peaks(audio, sample_rate):
 
 
 def transcribe(audio, sample_rate, a4=440.0, debug=False, require_onset=True,
-               subtract_background=True):
-    """Audio in, PitchResult out (or None if no note was found)."""
+               subtract_background=True, min_confidence=pitch.MIN_CONFIDENCE):
+    """Audio in, PitchResult out (or None if no note was found).
+
+    A result below min_confidence is refused (None): in the tests every
+    wrong note had a lower score than every right one. Pass 0 to see it.
+    """
     if require_onset and not has_onset(audio, sample_rate):
         return None
-    result = spectrum.note_spectrum(audio, sample_rate,
-                                    note_start(audio, sample_rate))
-    if result is None:
-        return None
-    freqs, magnitude = result
+    start = note_start(audio, sample_rate)
     background = None
     if subtract_background:
         background = background_peaks(audio, sample_rate)
-    return pitch.detect_note(freqs, magnitude, a4, debug, background)
+
+    result = None
+    spectrum_found = spectrum.note_spectrum(audio, sample_rate, start)
+    if spectrum_found is not None:
+        freqs, magnitude = spectrum_found
+        result = pitch.detect_note(freqs, magnitude, a4, debug, background,
+                                   min_confidence)
+
+    # Low notes (or no answer yet): look at a longer piece of the note.
+    # Their partials are close together and a longer look separates them.
+    if result is None or result.freq < pitch.COMB_MAX_F0:
+        longer = spectrum.note_spectrum(
+            audio, sample_rate, start,
+            max_seconds=spectrum.LOW_NOTE_ANALYSIS_SECONDS)
+        if longer is not None:
+            second = pitch.detect_note(longer[0], longer[1], a4, debug,
+                                       background, min_confidence)
+            if second is not None and second.freq < pitch.COMB_MAX_F0:
+                if result is None or second.confidence >= result.confidence:
+                    result = second
+    return result
 
 
 def transcribe_chord(audio, sample_rate, a4=440.0, debug=False,
@@ -226,10 +276,10 @@ def main():
             print("Nothing heard. Raise the microphone input volume in the "
                   "Windows sound settings, or play closer to the microphone.")
         else:
-            print("Could not find a note (no key press was detected, or the "
-                  "sound was not a clear note). Play one note, let it ring "
-                  "for about a second, and try again. If you did play, "
-                  "retry with --no-onset-check.")
+            print("Could not find a note with enough certainty (no key press "
+                  "was detected, or the sound was not a clear note). Play "
+                  "one note, let it ring for about a second, and try again. "
+                  "If you did play, retry with --no-onset-check.")
         return 1
 
     if args.debug:

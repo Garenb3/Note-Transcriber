@@ -26,6 +26,8 @@ from scipy import ndimage, signal
 ATTACK_SKIP_SECONDS = 0.04
 # How much of the note we analyse after the attack.
 MAX_ANALYSIS_SECONDS = 0.8
+# Low notes get a longer look (their partials are closer together).
+LOW_NOTE_ANALYSIS_SECONDS = 1.5
 # Shorter than this and low notes cannot be told apart reliably, so we
 # return "no note" instead of a guess.
 MIN_ANALYSIS_SECONDS = 0.08
@@ -121,7 +123,8 @@ def smooth_loudness(rms, size=MEDIAN_FRAMES):
     return ndimage.median_filter(rms, size=size, mode="nearest")
 
 
-def find_note_segment(audio, sample_rate, first_sample=0, last_sample=None):
+def find_note_segment(audio, sample_rate, first_sample=0, last_sample=None,
+                      max_seconds=None):
     """Return (start, end) sample indices of the steady part of one note.
 
     Only the region first_sample to last_sample is searched, so a caller
@@ -158,7 +161,9 @@ def find_note_segment(audio, sample_rate, first_sample=0, last_sample=None):
             break
 
     start = onset_frame * hop + int(ATTACK_SKIP_SECONDS * sample_rate)
-    end = start + int(MAX_ANALYSIS_SECONDS * sample_rate)
+    if max_seconds is None:
+        max_seconds = MAX_ANALYSIS_SECONDS
+    end = start + int(max_seconds * sample_rate)
     if end > len(region):
         end = len(region)
 
@@ -367,12 +372,14 @@ def segment_spectrum(audio, sample_rate, start, end):
     return freqs, magnitude.mean(axis=1)
 
 
-def note_spectrum(audio, sample_rate, first_sample=0, last_sample=None):
+def note_spectrum(audio, sample_rate, first_sample=0, last_sample=None,
+                  max_seconds=None):
     """Average spectrum of the steady part of one note (or one chord).
 
     Returns (freqs, magnitude) or None if no note was found.
     """
-    segment = find_note_segment(audio, sample_rate, first_sample, last_sample)
+    segment = find_note_segment(audio, sample_rate, first_sample, last_sample,
+                                max_seconds)
     if segment is None:
         return None
     start, end = segment

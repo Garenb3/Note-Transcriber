@@ -87,6 +87,15 @@ ODD_MIN_RATIO = 0.4
 # 10 partials and cannot see them. The comb search checks up to 40 partials,
 # judges the note only over the stretch of partials that is actually
 # visible, and fits the piano's stretch (B) for each candidate.
+# A single-note answer scoring below this is refused. In 689 test recordings
+# every right answer scored 0.30 or more and every wrong one 0.28 or less.
+MIN_CONFIDENCE = 0.29
+# Notes above this have few partials and score low even when right (very
+# quiet C6 and above: 0.15 to 0.28), so the floor is lower above it.
+MIN_CONFIDENCE_BELOW = 1000.0
+# Above it a lower floor: the quietest right answers scored 0.15, a fan line
+# taken for a note 0.11.
+MIN_CONFIDENCE_HIGH = 0.13
 COMB_MAX_F0 = 200.0           # only fundamentals below this are searched
 COMB_MAX_HARMONICS = 64
 COMB_MIN_MATCHES = 6          # fewer matched partials is not a comb
@@ -775,8 +784,21 @@ def build_result(f0_guess, score, peaks, highest_freq, a4=notes.DEFAULT_A4):
     return PitchResult(f0, midi, name, cents, score, partials, b)
 
 
+def refuse_if_unsure(result, min_confidence):
+    """The result, or None if it is a low scoring note in the range where
+    low scores have only been seen on wrong answers."""
+    if result is None:
+        return None
+    floor = min_confidence
+    if result.freq >= MIN_CONFIDENCE_BELOW:
+        floor = min(min_confidence, MIN_CONFIDENCE_HIGH)
+    if result.confidence < floor:
+        return None
+    return result
+
+
 def detect_note(freqs, magnitude, a4=notes.DEFAULT_A4, debug=False,
-                background_peaks=None):
+                background_peaks=None, min_confidence=0.0):
     """Find the single note in a spectrum. Returns a PitchResult or None.
 
     Assumes the spectrum holds ONE note. For several notes at once use
@@ -807,11 +829,13 @@ def detect_note(freqs, magnitude, a4=notes.DEFAULT_A4, debug=False,
                           or comb[2] > best_score * COMB_WIN_MARGIN):
         f0, b, score, matches = comb
         midi, name, cents = notes.describe_frequency(f0, a4)
-        return PitchResult(f0, midi, name, cents, score, matches, b)
+        result = PitchResult(f0, midi, name, cents, score, matches, b)
+        return refuse_if_unsure(result, min_confidence)
 
     if best_f0 is None:
         return None
-    return build_result(best_f0, best_score, peaks, highest_freq, a4)
+    result = build_result(best_f0, best_score, peaks, highest_freq, a4)
+    return refuse_if_unsure(result, min_confidence)
 
 
 def detect_pitches(freqs, magnitude, a4=notes.DEFAULT_A4, max_notes=1,
