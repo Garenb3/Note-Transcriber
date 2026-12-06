@@ -33,6 +33,12 @@ MIN_RELATIVE_STRENGTH = 0.15
 # (octave, twelfth ...) is much more likely to be a leftover of that note
 # than a real extra note, so it has to be stronger to be accepted.
 MIN_RELATIVE_STRENGTH_HARMONIC = 0.25
+# An octave above a note found is the likeliest leftover of it (all 33 ghosts
+# of this kind in the triad data scored 0.25 to 0.34).
+MIN_RELATIVE_STRENGTH_OCTAVE = 0.25
+# ... and its series must fit well: real doubled octaves scored 0.35 or more
+# (median 0.53) in the synthetic chords, ghosts mostly less.
+MIN_SCORE_OCTAVE = 0.4
 # A note whose harmonic series fits the spectrum very well is real even when
 # it is quiet next to the loudest note (high notes fade fast). Measured on
 # 432 triads: every missed note found this way was real, no ghost scored 0.5.
@@ -59,6 +65,19 @@ MAX_SHARED_AMPLITUDE = 0.5
 GHOST_MAX_SCORE = 0.3
 SHARED_PARTIAL_CENTS = 30.0
 MAX_SHARED_HARMONIC = 60
+
+# Octave check for low notes. The fundamental of a low piano note is weak, so
+# its 2nd partial can win and the note is reported an octave too high. If
+# the partials that only the lower octave would have (the odd ones, not
+# explained by any note found) are mostly there, the lower octave is the
+# note. Measured on 432 triads: it moved 87 of 102 octave-too-high notes
+# and 4 of 467 correct ones.
+OCTAVE_CHECK_MAX_FREQ = 400.0
+OCTAVE_CHECK_MIN_PRESENT = 3
+OCTAVE_CHECK_MIN_SHARE = 0.6
+OCTAVE_CHECK_CENTS = 30.0
+OCTAVE_CHECK_PARTIALS = 40
+OCTAVE_CHECK_MAX_STEPS = 2
 
 # Peaks weaker than this fraction of the strongest original peak are
 # dropped after subtraction.
@@ -149,6 +168,21 @@ def strength_of(result):
     return total
 
 
+def harmonic_ratio(freq, found):
+    """2, 3 or 4 if freq is an octave, twelfth or double octave away from a
+    note already found, otherwise 0 (octave wins when several apply)."""
+    result = 0
+    for other in found:
+        ratio = freq / other.freq
+        if ratio < 1.0:
+            ratio = 1.0 / ratio
+        for whole in (2, 3, 4):
+            if abs(ratio - whole) / whole < 0.01:
+                if result == 0 or whole == 2:
+                    result = whole
+    return result
+
+
 def is_harmonic_of_found(freq, found):
     """True if freq is an octave, twelfth or double octave (ratio 2, 3 or 4)
     above or below a note that was already found.
@@ -191,6 +225,98 @@ def shared_amplitude(result, found):
     if total <= 0.0:
         return 0.0
     return shared / total
+
+
+def partial_freq(note, k):
+    return note.freq * k * math.sqrt(1.0 + note.inharmonicity * k * k)
+
+
+def on_partial_of(freq, note, cents):
+    for k in range(1, OCTAVE_CHECK_PARTIALS + 1):
+        offset = 1200.0 * math.log2(freq / partial_freq(note, k))
+        if abs(offset) < cents:
+            return True
+        if offset < -cents:
+            return False
+    return False
+
+
+def lower_octave_support(note, others, peaks):
+    """(present, possible): of the odd partials of the note one octave lower
+    that no found note explains, how many have a peak."""
+    lower = notes_below(note)
+    present = 0
+    possible = 0
+    for h in range(1, OCTAVE_CHECK_PARTIALS + 1, 2):
+        freq = partial_freq(lower, h)
+        if freq > peaks_top(peaks):
+            break
+        if on_partial_of(freq, note, 20.0):
+            continue
+        explained = False
+        for other in others:
+            if on_partial_of(freq, other, OCTAVE_CHECK_CENTS):
+                explained = True
+                break
+        if explained:
+            continue
+        possible += 1
+        for peak in peaks:
+            if abs(1200.0 * math.log2(peak.freq / freq)) < OCTAVE_CHECK_CENTS:
+                present += 1
+                break
+    return present, possible
+
+
+class Lower:
+    """The note one octave below (only what the check above needs)."""
+
+    def __init__(self, note):
+        self.freq = note.freq / 2.0
+        self.inharmonicity = note.inharmonicity
+
+
+def notes_below(note):
+    return Lower(note)
+
+
+def peaks_top(peaks):
+    top = 0.0
+    for peak in peaks:
+        if peak.freq > top:
+            top = peak.freq
+    return top
+
+
+def move_down_an_octave(found, peaks, a4):
+    """Replace notes that are really an octave (or two) lower."""
+    _, highest_freq = pitch.peak_totals(peaks)
+    result = []
+    for note in found:
+        for step in range(OCTAVE_CHECK_MAX_STEPS):
+            if note.freq > OCTAVE_CHECK_MAX_FREQ or note.freq / 2.0 < 25.0:
+                break
+            others = []
+            for other in found:
+                if other is not note:
+                    others.append(other)
+            present, possible = lower_octave_support(note, others, peaks)
+            if (present < OCTAVE_CHECK_MIN_PRESENT or possible == 0
+                    or present < OCTAVE_CHECK_MIN_SHARE * possible):
+                break
+            note = pitch.build_result(note.freq / 2.0, note.confidence,
+                                      peaks, highest_freq, a4)
+        result.append(note)
+
+    unique = []
+    for note in result:
+        duplicate = False
+        for other in unique:
+            if other.midi == note.midi:
+                duplicate = True
+        if not duplicate:
+            unique.append(note)
+    return unique
 
 
 def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
@@ -245,6 +371,8 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
             needed = MIN_RELATIVE_STRENGTH
             if is_harmonic_of_found(result.freq, found):
                 needed = MIN_RELATIVE_STRENGTH_HARMONIC
+                if harmonic_ratio(result.freq, found) == 2:
+                    needed = MIN_RELATIVE_STRENGTH_OCTAVE
             elif score >= STRONG_SCORE:
                 needed = MIN_RELATIVE_STRENGTH_STRONG
             if debug:
@@ -252,7 +380,7 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
                       "(needs %.2f)" % (result.name, score,
                                         strength / first_strength, needed))
             ghost = False
-            if needed != MIN_RELATIVE_STRENGTH_HARMONIC:
+            if not is_harmonic_of_found(result.freq, found):
                 shared = shared_amplitude(result, found)
                 ghost = (shared >= MAX_SHARED_AMPLITUDE
                          and score < GHOST_MAX_SCORE)
@@ -262,6 +390,9 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
             min_score = MIN_SCORE
             if len(found) >= NOTES_BEFORE_STRICT:
                 min_score = MIN_SCORE_STRICT
+            if (harmonic_ratio(result.freq, found) == 2
+                    and min_score < MIN_SCORE_OCTAVE):
+                min_score = MIN_SCORE_OCTAVE
             if ghost or score < min_score or strength < needed * first_strength:
                 # Not a real note, but it may be a leftover that hides a
                 # real one behind it. Remove it and look once or twice more.
@@ -284,6 +415,7 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
         peaks = subtract_note(peaks, result.freq, result.inharmonicity,
                               highest_freq, floor)
 
+    found = move_down_an_octave(found, first_peaks, a4)
     found.sort(key=lambda r: r.freq)
     return found
 

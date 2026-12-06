@@ -49,6 +49,24 @@ def pitch_class(letter, accidental):
     return value % 12
 
 
+# The dataset counts octaves one higher than the usual convention (its
+# C_3 is the middle C that is normally called C4 ... checked on the
+# measured frequencies: its G#_4 sounds at 207 Hz, which is G#3).
+DATASET_OCTAVE_OFFSET = -1
+
+
+def parse_csv_note(cell):
+    """'Cs_2' -> (1, octave), 'Bb_3' -> (10, octave). None if not a note."""
+    match = re.fullmatch(r"([A-G])([sb#]?)_(-?\d+)", cell.strip())
+    if match is None:
+        return None
+    accidental = match.group(2)
+    if accidental == "s":
+        accidental = "#"
+    octave = int(match.group(3)) + DATASET_OCTAVE_OFFSET
+    return (pitch_class(match.group(1), accidental), octave)
+
+
 def parse_notes(text):
     """'C4 E4 G4', 'C#, E, G' or 'Bb3-D4-F4' -> list of (pitch class, octave
     or None), no duplicates."""
@@ -101,10 +119,29 @@ def load_csv(path, wav_stems):
                 others.append(cell)
         if stem is None:
             continue
-        wanted = parse_notes(" ".join(others))
+        wanted = []
+        for cell in others:
+            item = parse_csv_note(cell)
+            if item is not None and item not in wanted:
+                wanted.append(item)
+        if len(wanted) == 0:
+            wanted = parse_notes(" ".join(others))
         if len(wanted) > 0:
             expected[stem] = wanted
     return expected
+
+
+def octaves_impossible(expected):
+    """True if the octaves in the csv cannot belong to a triad: the notes of
+    a triad (in any inversion) span at most 9 semitones. The dataset csv has
+    a few of these (F_dim_3_0 is listed as F2 G#2 B3 but B belongs above G#,
+    so B2), so such rows are compared by note name only."""
+    midis = []
+    for pc, octave in expected:
+        if octave is None:
+            return False
+        midis.append(octave * 12 + pc)
+    return max(midis) - min(midis) > 9
 
 
 def find_csv(folder):
@@ -197,6 +234,7 @@ def test(folder=DEFAULT_FOLDER, csv_path=None, limit=None):
     checked = 0
     wrong = 0
     skipped = 0
+    impossible = 0
     # by chord quality, so a weak spot shows up at a glance
     per_group = {}
     with open(FAILURES_FILE, "w") as out:
@@ -207,6 +245,9 @@ def test(folder=DEFAULT_FOLDER, csv_path=None, limit=None):
             if expected is None:
                 skipped += 1
                 continue
+            if octaves_impossible(expected):
+                impossible += 1
+                expected = [(pc, None) for pc, octave in expected]
 
             audio, sample_rate = audio_io.load_file(wav)
             found = main.transcribe_chord(audio, sample_rate)
@@ -233,6 +274,9 @@ def test(folder=DEFAULT_FOLDER, csv_path=None, limit=None):
     for group in sorted(per_group):
         right, total = per_group[group]
         print("  %-6s %d / %d" % (group, right, total))
+    if impossible > 0:
+        print("%d csv rows have octaves no triad can have: compared by note "
+              "name only" % impossible)
     if skipped > 0:
         print("%d files skipped (no expected notes known)" % skipped)
     if wrong > 0:
