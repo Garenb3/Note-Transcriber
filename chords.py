@@ -13,6 +13,8 @@ amplitude is estimated from the neighbouring partials of that note, and
 whatever is left over stays in the list for the next note.
 """
 
+import math
+
 import notes
 import pitch
 
@@ -31,9 +33,32 @@ MIN_RELATIVE_STRENGTH = 0.15
 # (octave, twelfth ...) is much more likely to be a leftover of that note
 # than a real extra note, so it has to be stronger to be accepted.
 MIN_RELATIVE_STRENGTH_HARMONIC = 0.25
+# A note whose harmonic series fits the spectrum very well is real even when
+# it is quiet next to the loudest note (high notes fade fast). Measured on
+# 432 triads: every missed note found this way was real, no ghost scored 0.5.
+STRONG_SCORE = 0.5
+MIN_RELATIVE_STRENGTH_STRONG = 0.08
 MIN_SCORE = 0.15
+# From the fourth note on, the evidence has to be better: leftovers of the
+# notes already found are the usual source of extra notes (they scored 0.27
+# or less in 90% of the cases, real notes much higher).
+NOTES_BEFORE_STRICT = 3
+MIN_SCORE_STRICT = 0.3
 # How many leftovers that are not real notes we remove before giving up.
 MAX_REJECTED_IN_A_ROW = 2
+# How many times a note already found may come up again before we stop.
+MAX_REPEATS = 6
+
+# A "ghost" note is one whose partials all coincide with partials of notes
+# already found (partials of different notes can line up and look like a
+# note of their own). Measured on 432 triads: half of the ghosts had 50% or
+# more of their partial energy explained by earlier notes, real notes
+# almost never (median 6%).
+MAX_SHARED_AMPLITUDE = 0.5
+# ... and its score is also weak (ghosts: 90% under 0.26, real notes: median 0.42).
+GHOST_MAX_SCORE = 0.3
+SHARED_PARTIAL_CENTS = 30.0
+MAX_SHARED_HARMONIC = 60
 
 # Peaks weaker than this fraction of the strongest original peak are
 # dropped after subtraction.
@@ -141,6 +166,33 @@ def is_harmonic_of_found(freq, found):
     return False
 
 
+def shared_amplitude(result, found):
+    """Share (0 to 1) of the matched partial energy of result that sits on a
+    partial of one of the notes in found."""
+    total = 0.0
+    shared = 0.0
+    for h, peak in result.partials:
+        total += peak.amp
+        on_other = False
+        for other in found:
+            for k in range(1, MAX_SHARED_HARMONIC + 1):
+                expected = other.freq * k   # other.freq is the true f0
+                expected = expected * (1.0 + other.inharmonicity * k * k) ** 0.5
+                cents = 1200.0 * math.log2(peak.freq / expected)
+                if abs(cents) < SHARED_PARTIAL_CENTS:
+                    on_other = True
+                    break
+                if cents < -SHARED_PARTIAL_CENTS:
+                    break
+            if on_other:
+                break
+        if on_other:
+            shared += peak.amp
+    if total <= 0.0:
+        return 0.0
+    return shared / total
+
+
 def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
                  debug=False):
     """Find all notes in a spectrum. Returns a list of PitchResult objects,
@@ -159,6 +211,7 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
     found = []
     first_strength = 0.0
     rejected_in_a_row = 0
+    repeats = 0
     while len(found) < max_notes and len(peaks) > 0:
         total_amp, highest_freq = pitch.peak_totals(peaks)
         f0_guess, score = pitch.search_fundamental(peaks, total_amp,
@@ -171,17 +224,45 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
         result = pitch.build_result(f0_guess, score, peaks, highest_freq, a4)
         strength = strength_of(result)
 
+        # The same note again is the part of it that the subtraction left
+        # behind. Remove it, without it counting as a failed attempt (it
+        # used up the attempts that real quiet notes needed).
+        again = False
+        for other in found:
+            if other.midi == result.midi:
+                again = True
+        if again:
+            repeats += 1
+            if repeats > MAX_REPEATS:
+                break
+            peaks = subtract_note(peaks, result.freq, result.inharmonicity,
+                                  highest_freq, floor)
+            continue
+
         if len(found) == 0:
             first_strength = strength
         else:
             needed = MIN_RELATIVE_STRENGTH
             if is_harmonic_of_found(result.freq, found):
                 needed = MIN_RELATIVE_STRENGTH_HARMONIC
+            elif score >= STRONG_SCORE:
+                needed = MIN_RELATIVE_STRENGTH_STRONG
             if debug:
                 print("  next note %s: score %.2f, strength %.2f of first "
                       "(needs %.2f)" % (result.name, score,
                                         strength / first_strength, needed))
-            if score < MIN_SCORE or strength < needed * first_strength:
+            ghost = False
+            if needed != MIN_RELATIVE_STRENGTH_HARMONIC:
+                shared = shared_amplitude(result, found)
+                ghost = (shared >= MAX_SHARED_AMPLITUDE
+                         and score < GHOST_MAX_SCORE)
+                if debug and ghost:
+                    print("    %s rejected: %.0f%% of its partials belong to "
+                          "notes already found" % (result.name, 100 * shared))
+            min_score = MIN_SCORE
+            if len(found) >= NOTES_BEFORE_STRICT:
+                min_score = MIN_SCORE_STRICT
+            if ghost or score < min_score or strength < needed * first_strength:
                 # Not a real note, but it may be a leftover that hides a
                 # real one behind it. Remove it and look once or twice more.
                 rejected_in_a_row += 1

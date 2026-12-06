@@ -223,6 +223,30 @@ def find_onsets(audio, sample_rate, threshold=ONSET_THRESHOLD,
     return onsets
 
 
+def starts_on_attack(audio, sample_rate):
+    """True if the recording begins right at a key press (a file cut at the
+    attack, or a recording started a moment too late).
+
+    There is no quiet part before it, so no onset can be seen. The sound
+    is recognised by its shape: it peaks within the first 0.4 s, is still
+    at least half as loud 0.5 s later (so it is not a click or a start-up
+    glitch of the microphone) and has faded to 60% or less after 1.5 s (so
+    it is not a steady fan).
+    """
+    rms, hop = frame_rms(audio, sample_rate)
+    frames_per_second = sample_rate / float(hop)
+    if len(rms) < int(1.8 * frames_per_second):
+        return False
+    smooth = smooth_loudness(rms)
+    early = int(0.4 * frames_per_second)
+    peak = float(smooth[:early + 1].max())
+    if peak < RISE_MIN_LEVEL:
+        return False
+    still = float(smooth[int(0.5 * frames_per_second):int(0.7 * frames_per_second)].mean())
+    later = float(smooth[int(1.5 * frames_per_second):int(1.8 * frames_per_second)].mean())
+    return still >= 0.5 * peak and later <= 0.6 * peak
+
+
 def loudness_rise(audio, sample_rate):
     """Steepest climb in loudness within 0.3 s: the loudness after the
     climb divided by the loudness before it.

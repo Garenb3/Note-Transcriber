@@ -29,7 +29,9 @@ def has_onset(audio, sample_rate):
     """True if something was struck. A steady sound (a fan, hum) has no onset."""
     if len(spectrum.find_onsets(audio, sample_rate)) > 0:
         return True
-    return spectrum.loudness_rise(audio, sample_rate) >= spectrum.LOUDNESS_RISE_MIN
+    if spectrum.loudness_rise(audio, sample_rate) >= spectrum.LOUDNESS_RISE_MIN:
+        return True
+    return spectrum.starts_on_attack(audio, sample_rate)
 
 
 def note_onset(audio, sample_rate):
