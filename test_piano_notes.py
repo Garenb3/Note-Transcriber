@@ -6,7 +6,7 @@ from main import transcribe
 def test():
 
     # Specify the directory path
-    dir_path = Path("note_recordings_with_enhancement")
+    dir_path = Path("note_recordings_without_enhancement")
 
     count = 0
     # Loop through all items in the directory
