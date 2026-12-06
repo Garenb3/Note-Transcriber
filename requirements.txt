@@ -1,0 +1,9 @@
+numpy
+scipy
+sounddevice
+soundfile
+
+# later milestones (not needed for single-note transcription)
+# librosa
+# PySide6
+# verovio
