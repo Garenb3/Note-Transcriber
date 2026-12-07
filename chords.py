@@ -13,6 +13,7 @@ amplitude is estimated from the neighbouring partials of that note, and
 whatever is left over stays in the list for the next note.
 """
 
+import bisect
 import math
 
 import notes
@@ -45,6 +46,13 @@ MIN_SCORE_OCTAVE = 0.4
 STRONG_SCORE = 0.5
 MIN_RELATIVE_STRENGTH_STRONG = 0.08
 MIN_SCORE = 0.15
+# A high note has few partials and fades fast, so it can be very quiet next
+# to the first note. But a high peak that no found note explains is a new
+# note: in the triad data 11 of 11 such candidates (score 0.15 or more, 5% of
+# the first note's strength or more) were real, none were ghosts.
+HIGH_NOTE_FREQ = 1000.0
+HIGH_NOTE_MAX_SHARED = 0.3
+MIN_RELATIVE_STRENGTH_HIGH = 0.05
 # From the fourth note on, the evidence has to be better: leftovers of the
 # notes already found are the usual source of extra notes (they scored 0.27
 # or less in 90% of the cases, real notes much higher).
@@ -74,10 +82,25 @@ MAX_SHARED_HARMONIC = 60
 # and 4 of 467 correct ones.
 OCTAVE_CHECK_MAX_FREQ = 400.0
 OCTAVE_CHECK_MIN_PRESENT = 3
-OCTAVE_CHECK_MIN_SHARE = 0.6
-OCTAVE_CHECK_CENTS = 30.0
+OCTAVE_CHECK_MIN_SHARE = 0.5
+OCTAVE_CHECK_CENTS = 20.0
 OCTAVE_CHECK_PARTIALS = 40
 OCTAVE_CHECK_MAX_STEPS = 2
+
+# Subharmonic check. A note reported by the search can really be a partial of
+# a lower note (a ghost like G3 for a D#1 chord) or an octave of it. For
+# each semitone note 2 to 8 times lower the partials are compared with the
+# peaks within a few cents; a real note has most of its partials there, odd
+# ones and even ones. Measured on 432 triads: it fired on 14 of 14 such
+# ghosts and on none of the 3254 subharmonics of correct notes.
+SUB_MAX_FREQ = 700.0
+SUB_MAX_DIVISOR = 8
+SUB_MIN_FREQ = 25.0
+SUB_CENTS = 10.0
+SUB_PARTIALS = 30
+SUB_MIN_SUPPORT = 0.6
+SUB_OFFSETS = (-15, -10, -5, 0, 5, 10, 15)
+SUB_B_VALUES = (0.0, 1e-4, 3e-4, 6e-4)
 
 # Peaks weaker than this fraction of the strongest original peak are
 # dropped after subtraction.
@@ -273,7 +296,8 @@ class Lower:
 
     def __init__(self, note):
         self.freq = note.freq / 2.0
-        self.inharmonicity = note.inharmonicity
+        # the upper note's fitted B is 4 times that of the octave below
+        self.inharmonicity = note.inharmonicity / 4.0
 
 
 def notes_below(note):
@@ -286,6 +310,93 @@ def peaks_top(peaks):
         if peak.freq > top:
             top = peak.freq
     return top
+
+
+def tight_support(freq, freqs, top_freq):
+    """How well a semitone note at freq is supported by the peaks, as the
+    smallest of three shares of its partials that have a peak within
+    SUB_CENTS: all partials, the odd ones and the even ones. freqs is the
+    sorted list of peak frequencies."""
+    best = 0.0
+    for offset in SUB_OFFSETS:
+        base = freq * 2.0 ** (offset / 1200.0)
+        for b in SUB_B_VALUES:
+            expected = 0
+            hit = 0
+            odd_expected = 0
+            odd_hit = 0
+            even_expected = 0
+            even_hit = 0
+            for h in range(1, SUB_PARTIALS + 1):
+                partial = base * h * math.sqrt(1.0 + b * h * h)
+                if partial > top_freq:
+                    break
+                expected += 1
+                low = partial * 2.0 ** (-SUB_CENTS / 1200.0)
+                high = partial * 2.0 ** (SUB_CENTS / 1200.0)
+                i = bisect.bisect_left(freqs, low)
+                present = i < len(freqs) and freqs[i] <= high
+                if h % 2 == 1:
+                    odd_expected += 1
+                    if present:
+                        odd_hit += 1
+                else:
+                    even_expected += 1
+                    if present:
+                        even_hit += 1
+                if present:
+                    hit += 1
+            if expected < 6 or even_expected == 0:
+                continue
+            support = min(hit / expected, odd_hit / odd_expected,
+                          even_hit / even_expected)
+            if support > best:
+                best = support
+    return best
+
+
+def replace_by_subharmonic(found, peaks, a4):
+    """Replace a note by a lower note whose partials explain the peaks."""
+    if len(peaks) == 0:
+        return found
+    freqs = sorted([p.freq for p in peaks])
+    top = freqs[-1]
+    _, highest_freq = pitch.peak_totals(peaks)
+    result = []
+    for note in found:
+        chosen = None
+        best_support = 0.0
+        if note.freq <= SUB_MAX_FREQ:
+            for k in range(2, SUB_MAX_DIVISOR + 1):
+                lower = note.freq / k
+                if lower < SUB_MIN_FREQ:
+                    break
+                midi = int(round(12.0 * math.log2(lower / a4) + 69))
+                semitone = a4 * 2.0 ** ((midi - 69) / 12.0)
+                taken = False
+                for other in found:
+                    if other.midi == midi:
+                        taken = True
+                if taken:
+                    continue
+                support = tight_support(semitone, freqs, top)
+                if support >= SUB_MIN_SUPPORT and support > best_support:
+                    best_support = support
+                    chosen = semitone
+        if chosen is not None:
+            note = pitch.build_result(chosen, note.confidence, peaks,
+                                      highest_freq, a4)
+        result.append(note)
+
+    unique = []
+    for note in result:
+        duplicate = False
+        for other in unique:
+            if other.midi == note.midi:
+                duplicate = True
+        if not duplicate:
+            unique.append(note)
+    return unique
 
 
 def move_down_an_octave(found, peaks, a4):
@@ -382,6 +493,10 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
             ghost = False
             if not is_harmonic_of_found(result.freq, found):
                 shared = shared_amplitude(result, found)
+                if (result.freq >= HIGH_NOTE_FREQ
+                        and shared < HIGH_NOTE_MAX_SHARED
+                        and needed > MIN_RELATIVE_STRENGTH_HIGH):
+                    needed = MIN_RELATIVE_STRENGTH_HIGH
                 ghost = (shared >= MAX_SHARED_AMPLITUDE
                          and score < GHOST_MAX_SCORE)
                 if debug and ghost:
@@ -416,6 +531,9 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
                               highest_freq, floor)
 
     found = move_down_an_octave(found, first_peaks, a4)
+    low_peaks = pitch.find_spectral_peaks(freqs, magnitude,
+                                          pitch.COMB_PEAK_FLOOR_FACTOR)
+    found = replace_by_subharmonic(found, low_peaks, a4)
     found.sort(key=lambda r: r.freq)
     return found
 
