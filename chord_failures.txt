@@ -1,19 +1,4 @@
 ======================================================================
-A_dim_2_0
-Expected: A1 C2 D#2
-Got:      C2 (65.3 Hz, -4 cents), D#2 (77.5 Hz, -5 cents), A2 (109.6 Hz, -7 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A2: score 0.29, strength 0.81 of first (needs 0.15)
-  next note C3: score 0.28, strength 0.72 of first (needs 0.15)
-  next note E3: score 0.20, strength 0.45 of first (needs 0.15)
-    E3 rejected: 53% of its partials belong to notes already found
-  next note G3: score 0.23, strength 0.32 of first (needs 0.15)
-    G3 rejected: 54% of its partials belong to notes already found
-  next note C#4: score 0.23, strength 0.36 of first (needs 0.15)
-
-======================================================================
 A_maj_2_0
 Expected: A1 C#2 E2
 Got:      A1 (54.9 Hz, -3 cents), C#2 (69.2 Hz, -2 cents), E2 (82.2 Hz, -4 cents), B3 (247.0 Hz, +0 cents)
@@ -63,30 +48,6 @@ Onset found: True
     D4 rejected: 87% of its partials belong to notes already found
 
 ======================================================================
-B_dim_7_1
-Expected: B D F
-Got:      D7 (2374.7 Hz, +19 cents), F7 (2833.2 Hz, +24 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note D7: score 0.22, strength 0.18 of first (needs 0.15)
-  next note B7: score 0.23, strength 0.08 of first (needs 0.15)
-  next note D3: score 0.23, strength 0.05 of first (needs 0.15)
-  next note A2: score 0.29, strength 0.05 of first (needs 0.15)
-
-======================================================================
-B_maj_7_1
-Expected: B7 D#7 F#7
-Got:      D#7 (2521.8 Hz, +23 cents), F#7 (3003.6 Hz, +25 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note F#7: score 0.29, strength 0.39 of first (needs 0.15)
-  next note B7: score 0.18, strength 0.07 of first (needs 0.15)
-  next note G#2: score 0.25, strength 0.07 of first (needs 0.15)
-  next note A2: score 0.33, strength 0.07 of first (needs 0.15)
-
-======================================================================
 B_min_7_1
 Expected: B7 D7 F#7
 Got:      D7 (2379.6 Hz, +22 cents), F#7 (3003.6 Hz, +25 cents)
@@ -99,74 +60,9 @@ Onset found: True
   next note B7: score 0.10, strength 0.10 of first (needs 0.15)
 
 ======================================================================
-Bb_dim_7_1
-Expected: A# C# E
-Got:      C#7 (2245.2 Hz, +22 cents), E7 (2674.1 Hz, +24 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note C#7: score 0.19, strength 0.18 of first (needs 0.15)
-  next note A#7: score 0.20, strength 0.12 of first (needs 0.15)
-  next note C#3: score 0.25, strength 0.06 of first (needs 0.15)
-  next note G#2: score 0.32, strength 0.06 of first (needs 0.15)
-
-======================================================================
-Bb_maj_7_1
-Expected: A#7 D7 F7
-Got:      D7 (2376.0 Hz, +20 cents), F7 (2833.3 Hz, +24 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note D7: score 0.21, strength 0.16 of first (needs 0.15)
-  next note A#7: score 0.24, strength 0.11 of first (needs 0.15)
-  next note D#3: score 0.35, strength 0.05 of first (needs 0.15)
-  next note D3: score 0.52, strength 0.05 of first (needs 0.08)
-
-======================================================================
-Bb_min_7_1
-Expected: A#7 C#7 F7
-Got:      C#7 (2245.1 Hz, +21 cents), F7 (2833.3 Hz, +24 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note C#7: score 0.21, strength 0.16 of first (needs 0.15)
-  next note A#7: score 0.23, strength 0.11 of first (needs 0.15)
-  next note C#3: score 0.29, strength 0.06 of first (needs 0.15)
-  next note G#2: score 0.38, strength 0.05 of first (needs 0.15)
-
-======================================================================
-C_dim_2_0
-Expected: C1 D#1 F#1
-Got:      C1 (32.6 Hz, -8 cents), F#1 (46.1 Hz, -7 cents), A#2 (116.3 Hz, -4 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note C3: score 0.20, strength 0.70 of first (needs 0.15)
-  next note A#2: score 0.21, strength 0.78 of first (needs 0.15)
-  next note E3: score 0.21, strength 0.50 of first (needs 0.15)
-  next note C#3: score 0.19, strength 0.35 of first (needs 0.15)
-    C#3 rejected: 50% of its partials belong to notes already found
-  next note C#3: score 0.20, strength 0.34 of first (needs 0.15)
-    C#3 rejected: 70% of its partials belong to notes already found
-
-======================================================================
-C_dim_2_1
-Expected: C D# F#
-Got:      C2 (65.2 Hz, -5 cents), F#2 (92.2 Hz, -6 cents), A#2 (116.2 Hz, -5 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note F#2: score 0.28, strength 0.92 of first (needs 0.15)
-  next note A#2: score 0.26, strength 0.67 of first (needs 0.15)
-  next note C#3: score 0.24, strength 0.57 of first (needs 0.15)
-  next note D#2: score 0.23, strength 0.69 of first (needs 0.15)
-    D#2 rejected: 60% of its partials belong to notes already found
-  next note C#4: score 0.16, strength 0.29 of first (needs 0.15)
-
-======================================================================
 C_maj_2_0
 Expected: C1 E1 G1
-Got:      E1 (41.1 Hz, -5 cents), G2 (97.7 Hz, -5 cents), B2 (123.2 Hz, -4 cents)
+Got:      E1 (41.1 Hz, -5 cents), G1 (48.8 Hz, -7 cents), B1 (61.7 Hz, -1 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -194,23 +90,9 @@ Onset found: True
   next note E4: score 0.14, strength 0.16 of first (needs 0.25)
 
 ======================================================================
-C_min_2_0
-Expected: C1 D#1 G1
-Got:      C1 (32.3 Hz, -24 cents), G1 (48.8 Hz, -6 cents), A#2 (116.1 Hz, -7 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A#2: score 0.21, strength 0.77 of first (needs 0.15)
-  next note C2: score 0.17, strength 0.50 of first (needs 0.15)
-  next note D#2: score 0.16, strength 0.59 of first (needs 0.15)
-  next note F#4: score 0.14, strength 0.29 of first (needs 0.15)
-    F#4 rejected: 73% of its partials belong to notes already found
-  next note A1: score 0.13, strength 0.46 of first (needs 0.15)
-
-======================================================================
 C_min_2_1
 Expected: C2 D#1 G1
-Got:      C1 (32.6 Hz, -7 cents), A#1 (58.1 Hz, -5 cents), D#2 (77.2 Hz, -12 cents)
+Got:      D#1 (38.7 Hz, -8 cents), C2 (65.2 Hz, -5 cents), A#2 (116.2 Hz, -5 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -223,24 +105,9 @@ Onset found: True
     C#4 rejected: 82% of its partials belong to notes already found
 
 ======================================================================
-Cs_dim_2_1
-Expected: C# E G
-Got:      G1 (48.8 Hz, -7 cents), C#2 (69.2 Hz, -4 cents), B2 (123.4 Hz, -1 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note G2: score 0.30, strength 0.87 of first (needs 0.15)
-  next note B2: score 0.30, strength 0.63 of first (needs 0.15)
-  next note D3: score 0.24, strength 0.54 of first (needs 0.15)
-    D3 rejected: 50% of its partials belong to notes already found
-  next note E2: score 0.26, strength 0.68 of first (needs 0.15)
-    E2 rejected: 56% of its partials belong to notes already found
-  next note D5: score 0.11, strength 0.17 of first (needs 0.15)
-
-======================================================================
 Cs_maj_2_0
 Expected: C#1 F1 G#1
-Got:      F1 (43.5 Hz, -6 cents), G#1 (51.7 Hz, -8 cents), C2 (65.3 Hz, -3 cents)
+Got:      F1 (43.5 Hz, -6 cents), G#1 (51.7 Hz, -8 cents), C3 (130.6 Hz, -3 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -255,7 +122,7 @@ Onset found: True
 ======================================================================
 Cs_min_2_0
 Expected: C#1 E1 G#1
-Got:      G#1 (51.7 Hz, -6 cents), E2 (82.0 Hz, -8 cents), B2 (123.5 Hz, +0 cents)
+Got:      E1 (41.1 Hz, -4 cents), G#1 (51.7 Hz, -6 cents), B2 (123.5 Hz, +0 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -271,7 +138,7 @@ Onset found: True
 ======================================================================
 Cs_min_2_1
 Expected: C#2 E1 G#1
-Got:      C#2 (69.1 Hz, -4 cents), E2 (82.0 Hz, -9 cents), B2 (123.4 Hz, -2 cents)
+Got:      C#1 (34.5 Hz, -5 cents), E1 (41.1 Hz, -4 cents), B2 (123.4 Hz, -2 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -285,7 +152,7 @@ Onset found: True
 ======================================================================
 D_dim_2_0
 Expected: D1 F1 G#1
-Got:      G#1 (51.7 Hz, -6 cents), C2 (65.3 Hz, -2 cents), A2 (109.5 Hz, -8 cents)
+Got:      D1 (36.2 Hz, -25 cents), G#1 (51.7 Hz, -6 cents), C2 (65.3 Hz, -2 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -295,21 +162,6 @@ Onset found: True
   next note D#3: score 0.22, strength 0.55 of first (needs 0.15)
     D#3 rejected: 59% of its partials belong to notes already found
   next note F#3: score 0.20, strength 0.46 of first (needs 0.15)
-
-======================================================================
-D_dim_2_1
-Expected: D F G#
-Got:      G#1 (51.8 Hz, -5 cents), D2 (73.2 Hz, -5 cents), C3 (130.6 Hz, -3 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note G#2: score 0.28, strength 0.85 of first (needs 0.15)
-  next note C3: score 0.24, strength 0.54 of first (needs 0.15)
-  next note D#3: score 0.27, strength 0.50 of first (needs 0.15)
-    D#3 rejected: 69% of its partials belong to notes already found
-  next note F2: score 0.23, strength 0.45 of first (needs 0.15)
-  next note D4: score 0.22, strength 0.24 of first (needs 0.15)
-    D4 rejected: 64% of its partials belong to notes already found
 
 ======================================================================
 D_dim_7_1
@@ -326,7 +178,7 @@ Onset found: True
 ======================================================================
 D_maj_2_0
 Expected: D1 F#1 A1
-Got:      F#1 (46.1 Hz, -7 cents), A1 (55.0 Hz, +0 cents), C4 (256.3 Hz, -36 cents)
+Got:      F#1 (46.1 Hz, -7 cents), A1 (55.0 Hz, +0 cents), C2 (64.1 Hz, -36 cents)
 Onset found: True
 
 --- chord detector debug ---
@@ -337,18 +189,6 @@ Onset found: True
   next note E3: score 0.24, strength 0.38 of first (needs 0.15)
   next note F#3: score 0.15, strength 0.24 of first (needs 0.25)
   next note D2: score 0.17, strength 0.23 of first (needs 0.15)
-
-======================================================================
-D_maj_7_1
-Expected: D7 F#6 A6
-Got:      F#6 (1490.8 Hz, +13 cents), A6 (1775.1 Hz, +15 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A6: score 0.39, strength 0.45 of first (needs 0.15)
-  next note D7: score 0.19, strength 0.14 of first (needs 0.15)
-  next note F#7: score 0.22, strength 0.13 of first (needs 0.25)
-  next note D7: score 0.18, strength 0.08 of first (needs 0.15)
 
 ======================================================================
 D_min_2_0
@@ -364,51 +204,18 @@ Onset found: True
   next note E3: score 0.14, strength 0.37 of first (needs 0.15)
 
 ======================================================================
-E_maj_2_0
-Expected: E1 G#1 B1
-Got:      G#1 (51.7 Hz, -6 cents), B1 (61.7 Hz, -2 cents), E2 (82.2 Hz, -4 cents)
+Eb_dim_2_0
+Expected: D#1 F#1 A1
+Got:      A0 (27.5 Hz, -2 cents), D#1 (38.6 Hz, -14 cents), F#1 (46.0 Hz, -8 cents)
 Onset found: True
 
 --- chord detector debug ---
-  next note G#2: score 0.22, strength 0.81 of first (needs 0.15)
-  next note E2: score 0.22, strength 0.60 of first (needs 0.15)
-  next note D4: score 0.24, strength 0.58 of first (needs 0.15)
-    D4 rejected: 89% of its partials belong to notes already found
-  next note E3: score 0.11, strength 0.30 of first (needs 0.25)
-  next note F5: score 0.10, strength 0.22 of first (needs 0.15)
-    F5 rejected: 100% of its partials belong to notes already found
-
-======================================================================
-E_min_2_0
-Expected: E1 G1 B1
-Got:      G1 (48.8 Hz, -6 cents), B1 (61.7 Hz, -2 cents), E2 (82.1 Hz, -6 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note B1: score 0.24, strength 0.76 of first (needs 0.15)
-  next note D3: score 0.23, strength 0.52 of first (needs 0.15)
-    D3 rejected: 56% of its partials belong to notes already found
-  next note E2: score 0.23, strength 0.64 of first (needs 0.15)
-  next note G#3: score 0.12, strength 0.18 of first (needs 0.15)
-  next note F4: score 0.12, strength 0.15 of first (needs 0.15)
-    F4 rejected: 73% of its partials belong to notes already found
-  next note C#5: score 0.11, strength 0.16 of first (needs 0.15)
-
-======================================================================
-E_min_2_1
-Expected: E2 G1 B1
-Got:      B1 (61.6 Hz, -2 cents), E2 (82.2 Hz, -4 cents), G2 (97.4 Hz, -10 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note E2: score 0.28, strength 0.70 of first (needs 0.15)
-  next note B1: score 0.26, strength 0.67 of first (needs 0.15)
-  next note D3: score 0.26, strength 0.45 of first (needs 0.15)
-    D3 rejected: 86% of its partials belong to notes already found
-  next note D4: score 0.14, strength 0.13 of first (needs 0.15)
-    D4 rejected: 100% of its partials belong to notes already found
-  next note F4: score 0.14, strength 0.19 of first (needs 0.15)
-    F4 rejected: 79% of its partials belong to notes already found
+  next note F#2: score 0.23, strength 0.97 of first (needs 0.15)
+  next note D#2: score 0.21, strength 0.83 of first (needs 0.15)
+  next note C#3: score 0.22, strength 0.52 of first (needs 0.15)
+    C#3 rejected: 58% of its partials belong to notes already found
+  next note E3: score 0.19, strength 0.42 of first (needs 0.15)
+  next note A#2: score 0.21, strength 0.53 of first (needs 0.15)
 
 ======================================================================
 Eb_maj_2_0
@@ -440,93 +247,6 @@ Onset found: True
   next note A5: score 0.15, strength 0.12 of first (needs 0.15)
 
 ======================================================================
-Eb_min_2_0
-Expected: D#1 F#1 A#1
-Got:      F#1 (46.1 Hz, -7 cents), A#1 (58.2 Hz, -2 cents), G3 (193.9 Hz, -19 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note F#2: score 0.19, strength 0.80 of first (needs 0.15)
-  next note G3: score 0.22, strength 0.64 of first (needs 0.15)
-  next note C#4: score 0.17, strength 0.39 of first (needs 0.15)
-  next note F3: score 0.17, strength 0.38 of first (needs 0.15)
-  next note C#3: score 0.18, strength 0.35 of first (needs 0.15)
-
-======================================================================
-F_maj_2_0
-Expected: F1 A1 C2
-Got:      A1 (54.9 Hz, -2 cents), F2 (87.0 Hz, -5 cents), G3 (196.8 Hz, +7 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note F2: score 0.24, strength 0.60 of first (needs 0.15)
-  next note C3: score 0.15, strength 0.56 of first (needs 0.15)
-  next note G3: score 0.17, strength 0.27 of first (needs 0.15)
-  next note D#4: score 0.17, strength 0.38 of first (needs 0.15)
-    D#4 rejected: 59% of its partials belong to notes already found
-  next note E3: score 0.16, strength 0.32 of first (needs 0.15)
-  next note C#4: score 0.15, strength 0.28 of first (needs 0.15)
-
-======================================================================
-F_min_2_0
-Expected: F1 G#1 C2
-Got:      G#1 (51.7 Hz, -5 cents), C2 (65.3 Hz, -3 cents), F2 (86.9 Hz, -7 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note C2: score 0.24, strength 0.88 of first (needs 0.15)
-  next note D#3: score 0.26, strength 0.34 of first (needs 0.15)
-    D#3 rejected: 51% of its partials belong to notes already found
-  next note F2: score 0.25, strength 0.76 of first (needs 0.15)
-  next note D#3: score 0.21, strength 0.36 of first (needs 0.15)
-    D#3 rejected: 61% of its partials belong to notes already found
-  next note A3: score 0.13, strength 0.19 of first (needs 0.15)
-  next note D5: score 0.12, strength 0.21 of first (needs 0.15)
-    D5 rejected: 52% of its partials belong to notes already found
-
-======================================================================
-Fs_maj_7_0
-Expected: F#6 A#6 C#7
-Got:      F#6 (1490.8 Hz, +13 cents), A#6 (1883.1 Hz, +17 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A#6: score 0.30, strength 0.35 of first (needs 0.15)
-  next note C#7: score 0.17, strength 0.14 of first (needs 0.15)
-  next note F#7: score 0.19, strength 0.13 of first (needs 0.25)
-  next note C#7: score 0.15, strength 0.08 of first (needs 0.15)
-
-======================================================================
-Fs_min_2_0
-Expected: F#1 A1 C#2
-Got:      A1 (55.0 Hz, -2 cents), C#2 (69.2 Hz, -2 cents), F#2 (92.1 Hz, -8 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A2: score 0.33, strength 0.84 of first (needs 0.15)
-  next note F#2: score 0.34, strength 0.54 of first (needs 0.15)
-  next note E3: score 0.27, strength 0.33 of first (needs 0.15)
-  next note C5: score 0.14, strength 0.19 of first (needs 0.15)
-    C5 rejected: 56% of its partials belong to notes already found
-  next note G4: score 0.14, strength 0.15 of first (needs 0.15)
-    G4 rejected: 85% of its partials belong to notes already found
-
-======================================================================
-Fs_min_2_1
-Expected: F#2 A1 C#2
-Got:      C#2 (69.2 Hz, -2 cents), F#2 (92.2 Hz, -5 cents), A2 (109.4 Hz, -9 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note C#2: score 0.34, strength 0.88 of first (needs 0.15)
-  next note A2: score 0.39, strength 0.78 of first (needs 0.15)
-  next note E3: score 0.22, strength 0.37 of first (needs 0.15)
-  next note G5: score 0.16, strength 0.18 of first (needs 0.15)
-    G5 rejected: 100% of its partials belong to notes already found
-  next note F4: score 0.16, strength 0.17 of first (needs 0.15)
-    F4 rejected: 100% of its partials belong to notes already found
-
-======================================================================
 Fs_min_3_1
 Expected: F#3 A2 C#3
 Got:      A2 (110.0 Hz, -0 cents), C#3 (138.4 Hz, -2 cents), F#3 (184.8 Hz, -2 cents), C#4 (276.7 Hz, -3 cents)
@@ -540,46 +260,4 @@ Onset found: True
   next note E4: score 0.17, strength 0.10 of first (needs 0.25)
   next note D#6: score 0.18, strength 0.05 of first (needs 0.15)
     D#6 rejected: 100% of its partials belong to notes already found
-
-======================================================================
-Fs_min_7_0
-Expected: F# A C#
-Got:      F#6 (1490.8 Hz, +13 cents), A6 (1775.2 Hz, +15 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note A6: score 0.36, strength 0.44 of first (needs 0.15)
-  next note C#7: score 0.18, strength 0.14 of first (needs 0.15)
-  next note F#7: score 0.19, strength 0.13 of first (needs 0.25)
-  next note C#7: score 0.16, strength 0.08 of first (needs 0.15)
-
-======================================================================
-G_maj_2_0
-Expected: G1 B1 D2
-Got:      B1 (61.6 Hz, -4 cents), D2 (73.2 Hz, -5 cents), G2 (97.3 Hz, -12 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note G2: score 0.34, strength 0.83 of first (needs 0.15)
-  next note B1: score 0.33, strength 0.59 of first (needs 0.15)
-  next note F4: score 0.16, strength 0.22 of first (needs 0.15)
-    F4 rejected: 84% of its partials belong to notes already found
-  next note D4: score 0.17, strength 0.21 of first (needs 0.25)
-  next note C#5: score 0.15, strength 0.14 of first (needs 0.15)
-
-======================================================================
-Gs_min_2_0
-Expected: G#1 B1 D#2
-Got:      B1 (61.6 Hz, -3 cents), D#2 (77.5 Hz, -6 cents), G#2 (103.5 Hz, -5 cents)
-Onset found: True
-
---- chord detector debug ---
-  next note B1: score 0.27, strength 0.67 of first (needs 0.15)
-  next note G#2: score 0.28, strength 0.49 of first (needs 0.15)
-  next note F#4: score 0.17, strength 0.18 of first (needs 0.15)
-    F#4 rejected: 79% of its partials belong to notes already found
-  next note C#5: score 0.11, strength 0.16 of first (needs 0.15)
-    C#5 rejected: 100% of its partials belong to notes already found
-  next note F5: score 0.11, strength 0.19 of first (needs 0.15)
-    F5 rejected: 100% of its partials belong to notes already found
 
