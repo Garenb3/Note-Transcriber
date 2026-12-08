@@ -156,12 +156,25 @@ def transcribe_chord(audio, sample_rate, a4=440.0, debug=False,
     """Audio in, list of PitchResult out (lowest note first, may be empty)."""
     if require_onset and not has_onset(audio, sample_rate):
         return []
-    result = spectrum.note_spectrum(audio, sample_rate,
-                                    note_start(audio, sample_rate))
+    start = note_start(audio, sample_rate)
+    result = spectrum.note_spectrum(audio, sample_rate, start)
     if result is None:
         return []
     freqs, magnitude = result
-    return chords.detect_chord(freqs, magnitude, a4, debug=debug)
+    found = chords.detect_chord(freqs, magnitude, a4, debug=debug)
+
+    # very low notes: look again, longer and with a finer resolution
+    if len(found) > 0 and found[0].freq < chords.LOW_CHORD_FREQ:
+        longer = spectrum.note_spectrum(
+            audio, sample_rate, start,
+            max_seconds=spectrum.LOW_NOTE_ANALYSIS_SECONDS,
+            window_seconds=spectrum.LOW_CHORD_WINDOW_SECONDS)
+        if longer is not None:
+            second = chords.detect_chord(longer[0], longer[1], a4,
+                                         debug=debug)
+            found = chords.better_low_chord(found, second, longer[0],
+                                            longer[1])
+    return found
 
 
 def transcribe_auto(audio, sample_rate, a4=440.0, debug=False,

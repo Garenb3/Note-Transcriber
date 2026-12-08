@@ -44,6 +44,8 @@ SILENCE_RMS = 0.0003
 # window is defined in seconds so that 48 kHz or 96 kHz recordings get the
 # same resolution as 44.1 kHz ones.
 STFT_WINDOW_SECONDS = 0.37
+# Twice as long, for the second look at very low chords.
+LOW_CHORD_WINDOW_SECONDS = 0.74
 # Zero padding only makes the plotted peaks smoother and easier to locate.
 # It does NOT add resolution: only a longer recording does that.
 STFT_PADDING_FACTOR = 4
@@ -327,9 +329,9 @@ def background_spectrum(audio, sample_rate, onset):
     return freqs, magnitude.mean(axis=1) * (full / float(window))
 
 
-def default_window_size(sample_rate):
+def default_window_size(sample_rate, seconds=STFT_WINDOW_SECONDS):
     """STFT window length in samples for this sample rate."""
-    return int(2 ** round(math.log2(STFT_WINDOW_SECONDS * sample_rate)))
+    return int(2 ** round(math.log2(seconds * sample_rate)))
 
 
 def compute_stft(audio, sample_rate, window_size=None, overlap=0.75):
@@ -380,7 +382,7 @@ def compute_spectrogram(audio, sample_rate, hop_seconds=0.05,
     return compute_stft(audio, sample_rate, window_size, overlap)
 
 
-def segment_spectrum(audio, sample_rate, start, end):
+def segment_spectrum(audio, sample_rate, start, end, window_seconds=None):
     """Average spectrum of audio[start:end]. Returns (freqs, magnitude).
 
     Averaging over time is right for one sustained note or one chord. A
@@ -392,12 +394,15 @@ def segment_spectrum(audio, sample_rate, start, end):
     if len(piece) < 2:
         return None
     piece = piece - np.mean(piece)      # remove any DC offset from the mic
-    freqs, times, magnitude = compute_stft(piece, sample_rate)
+    window_size = None
+    if window_seconds is not None:
+        window_size = default_window_size(sample_rate, window_seconds)
+    freqs, times, magnitude = compute_stft(piece, sample_rate, window_size)
     return freqs, magnitude.mean(axis=1)
 
 
 def note_spectrum(audio, sample_rate, first_sample=0, last_sample=None,
-                  max_seconds=None):
+                  max_seconds=None, window_seconds=None):
     """Average spectrum of the steady part of one note (or one chord).
 
     Returns (freqs, magnitude) or None if no note was found.
@@ -407,4 +412,4 @@ def note_spectrum(audio, sample_rate, first_sample=0, last_sample=None,
     if segment is None:
         return None
     start, end = segment
-    return segment_spectrum(audio, sample_rate, start, end)
+    return segment_spectrum(audio, sample_rate, start, end, window_seconds)

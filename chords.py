@@ -102,6 +102,36 @@ SUB_MIN_SUPPORT = 0.6
 SUB_OFFSETS = (-15, -10, -5, 0, 5, 10, 15)
 SUB_B_VALUES = (0.0, 1e-4, 3e-4, 6e-4)
 
+# A note that is not related to a found note and whose partials are mostly
+# its own (shared under HIGH_NOTE_MAX_SHARED) may be a bit quieter: it is not
+# a leftover. This is how a softly played third of a chord is kept.
+MIN_RELATIVE_STRENGTH_UNSHARED = 0.12
+MIN_SCORE_UNSHARED = 0.2
+
+# Partial ghosts. A loud partial of a played note can be taken for a note of
+# its own, also when it was found BEFORE that note (a laptop microphone makes
+# the 2nd partial far louder than the fundamental). So at the end every note
+# that sits on a partial of a lower found note is checked again. Measured on
+# 445 recorded chords and 280 synthetic ones:
+#  - on the 2nd partial (octave) it needs the score of a real doubled octave
+#    (MIN_SCORE_OCTAVE), on the 3rd or 4th partial GHOST_SCORE_LOW_PARTIAL
+#  - from the 5th partial on, a ghost is one lonely peak that is weak next to
+#    the lower note; really played notes had 3 or more peaks of their own
+PARTIAL_GHOST_CENTS = 40.0
+PARTIAL_GHOST_MAX_PARTIAL = 8
+GHOST_SCORE_LOW_PARTIAL = 0.35
+GHOST_HIGH_PARTIAL = 5
+GHOST_HIGH_MAX_PEAKS = 1
+GHOST_HIGH_MAX_STRENGTH = 0.3
+
+# Very low chords are looked at a second time with a longer window (their
+# notes are only about 2 Hz apart). The longer look wins if its notes explain
+# clearly more of the peaks: on 95 low chords this picked a right answer
+# every time one of the two looks had it.
+LOW_CHORD_FREQ = 75.0
+LOW_CHORD_EXPLAINED_CENTS = 8.0
+LOW_CHORD_MIN_GAIN = 0.1
+
 # Peaks weaker than this fraction of the strongest original peak are
 # dropped after subtraction.
 DROP_BELOW = 0.03
@@ -453,6 +483,102 @@ def move_down_an_octave(found, peaks, a4):
     return unique
 
 
+def peak_near(peaks, freq):
+    """Amplitude of the loudest peak within 35 cents of freq (0 if none)."""
+    best = 0.0
+    for peak in peaks:
+        if abs(1200.0 * math.log2(peak.freq / freq)) < 35.0:
+            if peak.amp > best:
+                best = peak.amp
+    return best
+
+
+def series_strength(note, peaks):
+    total = 0.0
+    for k in range(1, 20):
+        total += peak_near(peaks, partial_freq(note, k))
+    return total
+
+
+def is_partial_ghost(note, lower, peaks, loudest):
+    """True if note is only a partial of the lower note."""
+    k = int(round(note.freq / lower.freq))
+    if k < 2 or k > PARTIAL_GHOST_MAX_PARTIAL:
+        return False
+    cents = 1200.0 * math.log2(note.freq / partial_freq(lower, k))
+    if abs(cents) >= PARTIAL_GHOST_CENTS:
+        return False
+    if k == 2:
+        return note.confidence < MIN_SCORE_OCTAVE
+    if k < GHOST_HIGH_PARTIAL:
+        return note.confidence < GHOST_SCORE_LOW_PARTIAL
+
+    own_peaks = 0
+    for j in range(1, 9):
+        if peak_near(peaks, partial_freq(note, j)) > 0.05 * loudest:
+            own_peaks += 1
+    if own_peaks > GHOST_HIGH_MAX_PEAKS:
+        return False
+    needed = GHOST_HIGH_MAX_STRENGTH * series_strength(lower, peaks)
+    return series_strength(note, peaks) < needed
+
+
+def remove_partial_ghosts(found, peaks, debug=False):
+    loudest = 0.0
+    for peak in peaks:
+        if peak.amp > loudest:
+            loudest = peak.amp
+    result = []
+    for note in found:
+        ghost = False
+        for lower in found:
+            if lower.freq < note.freq:
+                if is_partial_ghost(note, lower, peaks, loudest):
+                    ghost = True
+                    if debug:
+                        print("  %s removed: it is a partial of %s"
+                              % (note.name, lower.name))
+                    break
+        if not ghost:
+            result.append(note)
+    return result
+
+
+def explained_share(found, peaks):
+    """Share (0 to 1) of the peak amplitudes that lie on a partial of one of
+    the notes in found."""
+    total = 0.0
+    explained = 0.0
+    for peak in peaks:
+        total += peak.amp
+        for note in found:
+            ratio = peak.freq / note.freq
+            stretch = math.sqrt(1.0 + note.inharmonicity * ratio * ratio)
+            k = int(round(ratio / stretch))
+            if k < 1:
+                k = 1
+            cents = 1200.0 * math.log2(peak.freq / partial_freq(note, k))
+            if abs(cents) < LOW_CHORD_EXPLAINED_CENTS:
+                explained += peak.amp
+                break
+    if total <= 0.0:
+        return 0.0
+    return explained / total
+
+
+def better_low_chord(first, second, freqs, magnitude):
+    """Choose between the notes from the normal look (first) and from the
+    longer look (second). freqs, magnitude: spectrum of the longer look."""
+    if len(second) == 0:
+        return first
+    peaks = pitch.find_spectral_peaks(freqs, magnitude,
+                                      pitch.COMB_PEAK_FLOOR_FACTOR)
+    gain = explained_share(second, peaks) - explained_share(first, peaks)
+    if gain > LOW_CHORD_MIN_GAIN:
+        return second
+    return first
+
+
 def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
                  debug=False):
     """Find all notes in a spectrum. Returns a list of PitchResult objects,
@@ -520,6 +646,10 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
                         and shared < HIGH_NOTE_MAX_SHARED
                         and needed > MIN_RELATIVE_STRENGTH_HIGH):
                     needed = MIN_RELATIVE_STRENGTH_HIGH
+                if (shared < HIGH_NOTE_MAX_SHARED
+                        and score >= MIN_SCORE_UNSHARED
+                        and needed > MIN_RELATIVE_STRENGTH_UNSHARED):
+                    needed = MIN_RELATIVE_STRENGTH_UNSHARED
                 ghost = (shared >= MAX_SHARED_AMPLITUDE
                          and score < GHOST_MAX_SCORE)
                 if debug and ghost:
@@ -557,6 +687,7 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
     low_peaks = pitch.find_spectral_peaks(freqs, magnitude,
                                           pitch.COMB_PEAK_FLOOR_FACTOR)
     found = replace_by_subharmonic(found, low_peaks, a4)
+    found = remove_partial_ghosts(found, low_peaks, debug)
     found.sort(key=lambda r: r.freq)
     return found
 
