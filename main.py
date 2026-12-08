@@ -1,10 +1,13 @@
-"""Single note transcriber (milestone 1).
+"""Piano note and chord transcriber.
 
 Examples (PowerShell):
     python main.py --list-devices
     python main.py --record 3
     python main.py --record 3 --save my_note.wav
     python main.py --file my_note.wav
+
+It decides by itself whether one note or a chord was played; --note and
+--chord force one or the other.
 """
 
 import argparse
@@ -161,6 +164,35 @@ def transcribe_chord(audio, sample_rate, a4=440.0, debug=False,
     return chords.detect_chord(freqs, magnitude, a4, debug=debug)
 
 
+def transcribe_auto(audio, sample_rate, a4=440.0, debug=False,
+                    require_onset=True):
+    """Decide whether one note or several were played. Returns a list of
+    PitchResult (one entry for a single note, empty if nothing was found).
+    """
+    if require_onset and not has_onset(audio, sample_rate):
+        return []
+    found = transcribe_chord(audio, sample_rate, a4, debug, False)
+
+    if len(found) >= 2:
+        # the best single note, however unsure: for a chord it is unsure
+        best = transcribe(audio, sample_rate, a4, False, False,
+                          min_confidence=0.0)
+        if best is None:
+            return found
+        freqs, magnitude = spectrum.note_spectrum(
+            audio, sample_rate, note_start(audio, sample_rate))
+        peaks = pitch.find_spectral_peaks(freqs, magnitude)
+        peaks = pitch.remove_background_peaks(
+            peaks, background_peaks(audio, sample_rate))
+        if chords.sounds_like_several(best, peaks, debug):
+            return found
+
+    single = transcribe(audio, sample_rate, a4, debug, False)
+    if single is None:
+        return []
+    return [single]
+
+
 def print_background(audio, sample_rate):
     """Show the steady sounds heard before the note (a fan, a hum)."""
     lines = background_peaks(audio, sample_rate)
@@ -175,7 +207,7 @@ def print_background(audio, sample_rate):
     names = []
     for line in lines:
         names.append("%.0f Hz" % line.freq)
-    print("Background (removed from the note): " + ", ".join(names))
+    print("Background (heard before the note): " + ", ".join(names))
 
 
 def print_result(result):
@@ -211,7 +243,7 @@ def print_chord(found):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Single note transcriber")
+    parser = argparse.ArgumentParser(description="Piano note and chord transcriber")
     parser.add_argument("--record", type=float, metavar="SECONDS",
                         help="record from the microphone for this long")
     parser.add_argument("--file", metavar="PATH",
@@ -224,8 +256,11 @@ def main():
                         help="input device number (see --list-devices)")
     parser.add_argument("--a4", type=float, default=440.0,
                         help="tuning reference for A4 in Hz (default 440)")
-    parser.add_argument("--chord", action="store_true",
-                        help="look for several notes played together")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--note", action="store_true",
+                      help="assume a single note (skip the decision)")
+    mode.add_argument("--chord", action="store_true",
+                      help="assume several notes played together")
     parser.add_argument("--no-onset-check", action="store_true",
                         help="analyse even if no key press (attack) is found")
     parser.add_argument("--debug", action="store_true",
@@ -241,7 +276,7 @@ def main():
     elif args.record:
         print("Get ready, recording starts in 1 second...")
         time.sleep(1)
-        print("Recording for %.1f s: play ONE note now." % args.record)
+        print("Recording for %.1f s: play now." % args.record)
         audio, sample_rate = audio_io.record(args.record, device=args.device)
         print("Done.")
         # always keep the recording so a bad result can be analysed again
@@ -271,8 +306,18 @@ def main():
         print_chord(found)
         return 0
 
-    result = transcribe(audio, sample_rate, args.a4, args.debug,
-                        not args.no_onset_check)
+    result = None
+    if args.note:
+        result = transcribe(audio, sample_rate, args.a4, args.debug,
+                            not args.no_onset_check)
+    else:
+        found = transcribe_auto(audio, sample_rate, args.a4, args.debug,
+                                not args.no_onset_check)
+        if len(found) > 1:
+            print_chord(found)
+            return 0
+        if len(found) == 1:
+            result = found[0]
     if result is None:
         if peak_level < spectrum.SILENCE_RMS:
             print("Nothing heard. Raise the microphone input volume in the "

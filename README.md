@@ -17,7 +17,7 @@ If activation is blocked, run once:
 
 ```powershell
 python main.py --list-devices          # find your microphone number
-python main.py --record 3              # record 3 s, play ONE note
+python main.py --record 3              # record 3 s, play
 python main.py --record 3 --save a.wav # keep the recording
 python main.py --file a.wav            # analyse a saved file
 python main.py --record 3 --debug      # show partials and candidate scores
@@ -32,6 +32,15 @@ Confidence: 0.95
 ```
 
 Play the note, let it ring for about a second, and keep the room quiet.
+
+## One note or a chord
+
+`main.py` decides by itself whether one note or several were played. Use
+`--note` or `--chord` to force one. `python test_note_or_chord.py` checks the
+decision on all the recordings.
+
+Known limits: two notes an octave or a twelfth apart look like one note, and
+a few very low or very high single notes are still reported as chords.
 
 ## Tests
 

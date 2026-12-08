@@ -106,6 +106,29 @@ SUB_B_VALUES = (0.0, 1e-4, 3e-4, 6e-4)
 # dropped after subtraction.
 DROP_BELOW = 0.03
 
+# One note or several? The chord search alone cannot tell: on two thirds of
+# the single note recordings it reports extra notes made of leftovers and
+# room noise. The better question is how much of the sound the partials of
+# ONE note leave unexplained. Measured on 176 recorded single notes, 432
+# recorded triads and 13 recorded chords, plus synthetic notes and chords:
+# a single note leaves almost nothing (median 0%), a triad 10% or more.
+# A peak belongs to a partial if it is this close to it (high partials get
+# more room: the strings of one treble key are not exactly in tune).
+SERIES_CENTS = 30.0
+SERIES_CENTS_HIGH = 50.0
+SERIES_HIGH_FREQ = 1000.0
+# Peaks below this are not used as evidence of another note: mains hum and
+# room rumble live there, and a real low note also has partials above it.
+EVIDENCE_MIN_FREQ = 100.0
+# Several notes if the unexplained peaks hold this share of all peaks and
+# the loudest of them is this strong compared with the loudest peak.
+MIN_UNEXPLAINED_SHARE = 0.08
+MIN_UNEXPLAINED_LOUDEST = 0.15
+# Low strings also vibrate along their length, which adds one loud tone that
+# is not a partial. So under a low note one unexplained peak is not enough.
+LOW_NOTE_FREQ = 150.0
+MIN_UNEXPLAINED_REST = 0.03
+
 
 class Peak:
     """Local copy of a spectral peak whose amplitude we can reduce."""
@@ -536,6 +559,96 @@ def detect_chord(freqs, magnitude, a4=440.0, max_notes=MAX_NOTES,
     found = replace_by_subharmonic(found, low_peaks, a4)
     found.sort(key=lambda r: r.freq)
     return found
+
+
+# ---------------------------------------------------------------------------
+# One note or several?
+# ---------------------------------------------------------------------------
+
+def peaks_off_series(note, peaks):
+    """The peaks that are not on any partial of note.
+
+    The partials of a real string drift away from the formula, so each one
+    is predicted from the last partial that was found.
+    """
+    on_series = [False] * len(peaks)
+    top = peaks_top(peaks)
+    b = note.inharmonicity
+    last_h = 0
+    last_freq = 0.0
+    for h in range(1, 200):
+        if last_h == 0:
+            expected = partial_freq(note, h)
+        else:
+            stretch = math.sqrt((1.0 + b * h * h)
+                                / (1.0 + b * last_h * last_h))
+            expected = last_freq * h / last_h * stretch
+        if expected > top * 1.05:
+            break
+
+        window = SERIES_CENTS
+        if expected > SERIES_HIGH_FREQ:
+            window = SERIES_CENTS_HIGH
+        # never wide enough to reach the neighbouring partial
+        spacing = 1200.0 * math.log2((h + 0.4) / h)
+        if spacing < window:
+            window = spacing
+
+        closest = window
+        for i in range(len(peaks)):
+            cents = abs(1200.0 * math.log2(peaks[i].freq / expected))
+            if cents < window:
+                on_series[i] = True
+                if cents < closest:
+                    closest = cents
+                    last_h = h
+                    last_freq = peaks[i].freq
+
+    result = []
+    for i in range(len(peaks)):
+        if not on_series[i]:
+            result.append(peaks[i])
+    return result
+
+
+def sounds_like_several(note, peaks, debug=False):
+    """True if the peaks hold more than the one note (a PitchResult from the
+    single note detector) can explain.
+
+    A note an octave (or a twelfth ...) above another one lies entirely on
+    its partials, so such a pair is reported as one note.
+    """
+    if len(peaks) == 0:
+        return False
+    total = 0.0
+    loudest = 0.0
+    for peak in peaks:
+        total += peak.amp
+        if peak.amp > loudest:
+            loudest = peak.amp
+
+    unexplained = 0.0
+    biggest = 0.0
+    for peak in peaks_off_series(note, peaks):
+        if peak.freq < EVIDENCE_MIN_FREQ:
+            continue
+        unexplained += peak.amp
+        if peak.amp > biggest:
+            biggest = peak.amp
+
+    share = unexplained / total
+    rest = (unexplained - biggest) / total
+    if debug:
+        print("  one note (%s) leaves %.0f%% of the peaks unexplained, the "
+              "loudest of them %.0f%% of the loudest peak"
+              % (note.name, 100 * share, 100 * biggest / loudest))
+    if share <= MIN_UNEXPLAINED_SHARE:
+        return False
+    if biggest <= MIN_UNEXPLAINED_LOUDEST * loudest:
+        return False
+    if note.freq < LOW_NOTE_FREQ and rest <= MIN_UNEXPLAINED_REST:
+        return False
+    return True
 
 
 # ---------------------------------------------------------------------------
